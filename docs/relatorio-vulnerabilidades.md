@@ -1,5 +1,7 @@
 # 📊 Análise Completa dos Relatórios de Segurança - Pipeline DevSecOps
 
+> **Nota (dez/2026):** este relatório é da fase exploratória (09/02/2026) e foi mantido como registro histórico. Os números válidos para o artigo SBSeg 2026 são os de `expected/numeros_secao6.json`, gerados por `src/analise_artigo.py`: 1.750 achados brutos (e não 1.748) e 14 tipos de alerta no ZAP Active (e não 13).
+
 **Data:** 09/02/2026 18:57
 
 **Aplicação:** DVWA (Damn Vulnerable Web Application)
