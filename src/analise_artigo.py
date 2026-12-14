@@ -1,6 +1,6 @@
 """
-analise_artigo_v3.py
----------------------
+analise_artigo.py
+-----------------
 Implementação final da classificação direto/indireto.
 
 REGRA UNICA (em uma frase):
@@ -445,6 +445,26 @@ def finding_class_overall(finding: Finding) -> str:
 # ---------------------------------------------------------------------
 # RELATÓRIO
 # ---------------------------------------------------------------------
+def apply_policy(p: str, f: Finding) -> bool:
+    """Retorna True se a politica p (P1, P2 ou P3) bloqueia o finding f.
+
+    P1: bloqueia CVSS >= 9.0.
+    P2: bloqueia CVSS >= 7.0.
+    P3: como P2, mas deteccoes indiretas apenas sinalizam (nao bloqueiam).
+    """
+    cvss = f.cvss if f.cvss is not None else 0.0
+    cls = finding_class_overall(f)
+    if p == "P1":
+        return cvss >= 9.0
+    if p == "P2":
+        return cvss >= 7.0
+    if p == "P3":
+        if cls == "indireta":
+            return False
+        return cvss >= 7.0
+    raise ValueError(p)
+
+
 def section(t: str):
     print("\n" + "=" * 72)
     print(t)
@@ -481,9 +501,10 @@ def main():
     print(f"  Brute Force:                        {bf_n}")
     n_indiv = sum(1 for f in findings if f.extra.get("granularity") == "individual_app_match")
     print(f"  Trivy Container individual (APP CWE match): {n_indiv}")
-    print(f"  Trivy Container agregado EOSL:      1")
-    print(f"  Trivy Container agregado fixable:   1")
-    print(f"  Trivy Container agregado outras CVEs: 1")
+    n_agg = Counter(f.extra.get("granularity") for f in findings)
+    print(f"  Trivy Container agregado EOSL:      {n_agg['aggregate_eosl']}")
+    print(f"  Trivy Container agregado fixable:   {n_agg['aggregate_fixable']}")
+    print(f"  Trivy Container agregado outras CVEs: {n_agg['aggregate_other']}")
     print(f"  TOTAL p/ SIMULACAO:                 {len(findings)}")
 
     section("DISTRIBUICAO CVSS - TRIVY CONTAINER (TODAS AS CVES BRUTAS)")
@@ -552,19 +573,6 @@ def main():
 
     section("SIMULACAO DE POLITICAS")
 
-    def apply_policy(p: str, f: Finding) -> bool:
-        cvss = f.cvss if f.cvss is not None else 0.0
-        cls = finding_class_overall(f)
-        if p == "P1":
-            return cvss >= 9.0
-        if p == "P2":
-            return cvss >= 7.0
-        if p == "P3":
-            if cls == "indireta":
-                return False
-            return cvss >= 7.0
-        raise ValueError(p)
-
     print(f"\n{'Pol':<5s} {'Total':>7s} {'Bloq':>6s} {'%':>6s} "
           f"{'B-dir':>7s} {'B-ind':>7s} {'B-n/a':>7s}")
     print("-" * 55)
@@ -607,6 +615,15 @@ def main():
         cob_bloq[p] = len(hit)
         print(f"  {p}: {len(hit)}/{len(cov_rows)}")
 
+    # Cobertura sinalizada: nenhuma politica descarta findings; todo
+    # finding e ao menos sinalizado. Logo a cobertura sinalizada de cada
+    # politica e o numero de vulns DVWA com alguma deteccao (direta ou
+    # indireta), igual para P1, P2 e P3.
+    cob_sinal = {p: n_dir + n_ind for p in ("P1", "P2", "P3")}
+    print("\n--- Cobertura sinalizada por politica ---")
+    for p in ("P1", "P2", "P3"):
+        print(f"  {p}: {cob_sinal[p]}/{len(cov_rows)}")
+
     # Salva JSON com tudo
     out_data = {
         "bruto": {
@@ -618,7 +635,9 @@ def main():
         },
         "simulacao": {
             "trivy_container_individual_app_match": n_indiv,
-            "trivy_container_agregados": 3,
+            "trivy_container_agregados": sum(
+                1 for f in findings
+                if str(f.extra.get("granularity", "")).startswith("aggregate")),
             "total_p_simulacao": len(findings),
         },
         "trivy_cvss": {
@@ -634,6 +653,7 @@ def main():
         "politicas": pol_results,
         "politicas_por_estagio": pol_stages,
         "cobertura_bloqueante": cob_bloq,
+        "cobertura_sinalizada": cob_sinal,
     }
     with open(OUT / "numeros_secao6.json", "w", encoding="utf-8") as fh:
         json.dump(out_data, fh, indent=2, ensure_ascii=False, default=str)
