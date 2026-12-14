@@ -1,0 +1,22 @@
+name: Reproducao
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  reproduzir:
+    runs-on: ubuntu-24.04
+    strategy:
+      matrix:
+        python-version: ["3.9", "3.12"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+      - name: Testes unitarios
+        run: python3 -m unittest discover -s tests -v
+      - name: Reproducao das reivindicacoes (Tabelas 3, 4 e 5)
+        run: bash scripts/run_all.sh
