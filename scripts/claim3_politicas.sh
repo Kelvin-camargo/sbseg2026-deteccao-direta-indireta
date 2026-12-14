@@ -8,7 +8,8 @@ with open("output/numeros_secao6.json", encoding="utf-8") as fh:
     got = json.load(fh)
 with open("expected/numeros_secao6.json", encoding="utf-8") as fh:
     exp = json.load(fh)
-for sec in ("politicas", "politicas_por_estagio", "cobertura_bloqueante"):
+for sec in ("politicas", "politicas_por_estagio", "cobertura_bloqueante",
+            "cobertura_sinalizada"):
     if got[sec] != exp[sec]:
         sys.exit(f"[FALHA] secao '{sec}' diverge do esperado")
     print(f"[OK] secao '{sec}' identica ao esperado")
