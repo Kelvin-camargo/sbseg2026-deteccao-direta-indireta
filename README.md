@@ -31,6 +31,8 @@ O repositório está organizado da seguinte forma:
 │       ├── reports-0a8e877_trivy-sca-report.json      # SCA
 │       ├── reports-0a8e877_checkov-terraform.json     # IaC Scan (Terraform)
 │       ├── reports-0a8e877_checkov-k8s.json           # IaC Scan (Kubernetes)
+│       ├── reports-0a8e877_checkov-report.json        # Checkov consolidado (Terraform + K8s);
+│       │                                              # não lido pelo script (redundante)
 │       ├── reports-0a8e877_zap-report.json            # DAST Baseline
 │       ├── reports-0a8e877_zap-auth-active-report.json # DAST Active autenticado
 │       └── reports-0a8e877_hydra-bruteforce.json      # módulo de teste de credenciais*
@@ -44,11 +46,21 @@ O repositório está organizado da seguinte forma:
 │   └── claim3_politicas.sh # Reivindicação 3 (Tabela 5)
 ├── expected/
 │   └── numeros_secao6.json # saída de referência (todos os números da Seção 6)
+├── tests/
+│   └── test_analise.py    # testes unitários (classify, apply_policy) com casos sintéticos
+├── .github/workflows/
+│   └── reproducao.yml     # CI: roda os testes e run_all.sh a cada push
 ├── output/                # gerado na execução (comparado com expected/)
-├── docs/                  # documentação complementar (opcional)
-└── collection/            # proveniência da coleta (opcional, não executado
-                           # pelos revisores): módulo de brute force, Terraform
+├── docs/
+│   └── relatorio-vulnerabilidades.md  # relatório da fase exploratória (ver nota abaixo)
+└── collection/
+    └── dvwa-bruteforce.py # proveniência da coleta (opcional, não executado pelos
+                           # revisores): módulo próprio de teste de credenciais
 ```
+
+**Nota sobre `docs/relatorio-vulnerabilidades.md`:** é o relatório gerado na fase exploratória (09/02/2026), antes da consolidação dos números do artigo. Por isso ele traz totais diferentes (por exemplo, 1.748 achados e 13 alertas do ZAP Active). Os números válidos para o artigo são os produzidos por `src/analise_artigo.py` e registrados em `expected/numeros_secao6.json` (1.750 achados brutos, 14 tipos de alerta do ZAP Active). O documento é mantido apenas como registro histórico.
+
+Os arquivos de infraestrutura como código (Terraform/Kubernetes) usados na coleta não fazem parte deste pacote; a pasta `collection/` contém apenas o módulo de teste de credenciais.
 
 \* O nome `hydra-bruteforce` é legado da fase exploratória; o arquivo contém a saída do módulo Python próprio de teste de credenciais descrito na Seção 5.2 do artigo.
 
@@ -124,6 +136,16 @@ print('Conjunto de avaliação:', d['simulacao']['total_p_simulacao'])"
 
 **Tempo esperado:** inferior a 1 minuto. **Recursos:** < 1 GB RAM.
 
+# Testes automatizados
+
+Além da comparação com `expected/`, há testes unitários que exercitam a regra de classificação direto/indireto e as políticas P1, P2 e P3 com achados sintéticos. Eles usam apenas `unittest`, da biblioteca padrão:
+
+```bash
+python3 -m unittest discover -s tests -v
+```
+
+O mesmo conjunto (testes + `run_all.sh`) roda automaticamente no GitHub Actions a cada push (`.github/workflows/reproducao.yml`).
+
 # Experimentos
 
 As três reivindicações principais do artigo correspondem às Tabelas 3, 4 e 5. Uma única execução do script produz `output/numeros_secao6.json` com todos os números; os scripts de reivindicação extraem e comparam a seção correspondente contra `expected/numeros_secao6.json`. A análise é determinística: a saída gerada deve ser idêntica à esperada. Para executar tudo em sequência:
@@ -183,7 +205,7 @@ As três reivindicações principais do artigo correspondem às Tabelas 3, 4 e 5
 ./scripts/claim3_politicas.sh
 ```
 
-**Resultado esperado:** seção `politicas` do JSON gerado idêntica à esperada, correspondendo à Tabela 5:
+**Resultado esperado:** seções `politicas`, `politicas_por_estagio`, `cobertura_bloqueante` e `cobertura_sinalizada` do JSON gerado idênticas às esperadas. A seção `politicas` corresponde à Tabela 5:
 
 | Política | Bloqueios | % bloq. | Diretos | Indiretos | Sem matriz |
 |---|---|---|---|---|---|
@@ -194,6 +216,12 @@ As três reivindicações principais do artigo correspondem às Tabelas 3, 4 e 5
 Adicionalmente, a distribuição por estágio impressa no terminal: P1 concentra os 5 bloqueios no Build Gate; P2 dispara 51 no Commit, 27 no Build e 2 no Deploy; P3 mantém 51 no Commit e 2 no Deploy, reduzindo o Build de 27 para 3.
 
 **Tempo esperado:** < 1 min. **Recursos:** < 1 GB RAM / < 100 MB disco.
+
+A cobertura bloqueante esperada é `{"P1": 3, "P2": 11, "P3": 8}` e a cobertura sinalizada é `{"P1": 13, "P2": 13, "P3": 13}`.
+
+# Versão avaliada
+
+A versão submetida ao Comitê Técnico de Artefatos é identificada pela tag `v1.0-sbseg2026` deste repositório.
 
 # LICENSE
 
